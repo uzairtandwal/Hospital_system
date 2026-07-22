@@ -4,7 +4,7 @@ const API = 'http://localhost:8000/api';
 
 const AIChatbot = ({ onSelectDepartment }) => {
   const [isOpen, setIsOpen] = useState(false);
-  const [lastRecommendation, setLastRecommendation] = useState(null);
+ const [, setLastRecommendation] = useState(null);
   const [messages, setMessages] = useState([
     { text: "Assalam-o-Alaikum! Main AI Triage Doctor hoon. Aapka kya haal hai? Apni bimari ya symptoms batayein taake main aapki madad kar sakoon.", isBot: true }
   ]);
