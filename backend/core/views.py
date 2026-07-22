@@ -206,14 +206,13 @@ from .ai_brain import get_smart_response
 @api_view(['POST'])
 @permission_classes([AllowAny])
 def predict_triage(request):
-    text = request.data.get('symptoms', '')
+    symptoms = request.data.get('symptoms', '')
     history = request.data.get('history', [])
-    if not text:
-        return Response({'error': 'Message required'}, status=400)
+    if not symptoms:
+        return Response({'error': 'Symptoms required'}, status=400)
         
-    smart_data = get_smart_response(text, history)
-    
-    return Response(smart_data)
+    response_data = get_smart_response(symptoms, history)
+    return Response(response_data)
 
 # ─── REGISTER PATIENT ─────────────────────────────────────
 @api_view(['POST'])

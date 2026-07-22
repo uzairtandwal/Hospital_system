@@ -19,9 +19,20 @@ const AIChatbot = ({ onSelectDepartment }) => {
     }
   }, [messages, isOpen]);
 
+  // Pre-load voices on component mount to resolve Chrome async loading issue
+  useEffect(() => {
+    if (window.speechSynthesis) {
+      const load = () => { window.speechSynthesis.getVoices(); };
+      load();
+      window.speechSynthesis.onvoiceschanged = load;
+    }
+  }, []);
+
   // Text to Speech
   const speakText = (text) => {
     if (!window.speechSynthesis) return;
+    
+    // Clear any stuck speech synthesis queue
     window.speechSynthesis.cancel(); 
     
     const stringText = String(text);
@@ -29,44 +40,51 @@ const AIChatbot = ({ onSelectDepartment }) => {
     let cleanText = stringText.replace(/[✅⚠️❌🤖🗺️🚑🏥🎫📝👨‍⚕️⏰💰📞🚨]/g, '');
     cleanText = cleanText.replace(/\*\*/g, '').replace(/\*/g, '').replace(/\|/g, ',');
     
+    if (!cleanText.trim()) return;
+    
     const utterance = new SpeechSynthesisUtterance(cleanText);
     
     // Detect Language: Urdu Script OR Roman Urdu patterns
-    const hasUrduScript = /[\u0600-\u06FF]/.test(stringText);
-    const isRomanUrdu = /hoon|hai|mein|aap|ko|gayi|hai|kar|rahi|hain|doctor|sehat|queue/i.test(stringText);
+    const hasUrdu = /[\u0600-\u06FF]/.test(stringText) || /hoon|hai|mein|aap|ko|gayi|hai|kar|rahi|hain|doctor|sehat|queue/i.test(stringText);
     
     const voices = window.speechSynthesis.getVoices();
     let selectedVoice = null;
     
-    // Use Hindi/Urdu voice for BOTH script and Roman Urdu (phonetics match)
-    if (hasUrduScript || isRomanUrdu) {
+    if (hasUrdu) {
+      // Try to find a female Hindi/Urdu voice, then fallback to any Hindi/Urdu voice
       selectedVoice = voices.find(v => (v.lang.startsWith('hi') || v.lang.startsWith('ur')) && 
         (v.name.toLowerCase().includes('female') || v.name.toLowerCase().includes('google') || v.name.toLowerCase().includes('sangeeta')));
       
-      if (!selectedVoice) selectedVoice = voices.find(v => v.lang.startsWith('hi') || v.lang.startsWith('ur'));
-      utterance.lang = selectedVoice ? selectedVoice.lang : 'hi-IN';
+      if (!selectedVoice) {
+        selectedVoice = voices.find(v => v.lang.startsWith('hi') || v.lang.startsWith('ur'));
+      }
     } else {
-      // Pure English logic
+      // Find English voice
       selectedVoice = voices.find(v => v.lang.startsWith('en') && 
         (v.name.toLowerCase().includes('female') || v.name.toLowerCase().includes('zira') || v.name.toLowerCase().includes('google')));
-      if (!selectedVoice) selectedVoice = voices.find(v => v.lang.startsWith('en'));
-      utterance.lang = 'en-US';
+      
+      if (!selectedVoice) {
+        selectedVoice = voices.find(v => v.lang.startsWith('en'));
+      }
     }
-
-    if (selectedVoice) utterance.voice = selectedVoice;
-    utterance.rate = 1.0; 
-    utterance.pitch = 1.1;
-
+    
+    // Set custom voice and lang only if matched, otherwise let browser use default fallback to prevent freezing
+    if (selectedVoice) {
+      utterance.voice = selectedVoice;
+      utterance.lang = selectedVoice.lang;
+    }
+    
     utterance.onstart = () => setIsSpeaking(true);
     utterance.onend = () => setIsSpeaking(false);
-    utterance.onerror = () => setIsSpeaking(false);
-
-    // Final check: speak only if there is content
-    if (cleanText.trim().length > 0) {
-      setTimeout(() => {
-        window.speechSynthesis.speak(utterance);
-      }, 150); // Increased delay for voice engine stability
-    }
+    utterance.onerror = (e) => {
+      console.error("SpeechSynthesis error:", e);
+      setIsSpeaking(false);
+    };
+    
+    // Delay speak by 100ms to allow cancel() to clean up browser audio queue completely
+    setTimeout(() => {
+      window.speechSynthesis.speak(utterance);
+    }, 100);
   };
 
   const startListening = () => {
